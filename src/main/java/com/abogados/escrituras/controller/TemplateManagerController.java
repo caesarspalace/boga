@@ -24,7 +24,10 @@ import com.abogados.escrituras.service.DocumentProcessor;
 import com.abogados.escrituras.service.HistorialRepository;
 import com.abogados.escrituras.service.LocalPersonaRepository;
 import com.abogados.escrituras.service.MetricsService;
+import com.abogados.escrituras.service.TemplateValidator;
 import com.abogados.escrituras.ui.MetricsView;
+import com.abogados.escrituras.util.CsvReaderUtilValidation;
+import com.abogados.escrituras.util.CsvReaderUtilValidation.CsvData;
 import com.abogados.escrituras.util.EnigmaReload;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -35,6 +38,8 @@ import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import javafx.scene.control.Alert.AlertType;
+import javafx.scene.layout.Priority;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 
@@ -278,7 +283,32 @@ public class TemplateManagerController {
             }
 
             DocumentProcessor processor = new DocumentProcessor();
-            
+                if (archivoCsv == null || archivoPlantillaSeleccionada == null) {
+        mostrarAlertaError("Faltan archivos", "Selecciona una plantilla .docx y un archivo .csv.");
+        return;
+    }
+
+    try {
+       
+        CsvData csvData = CsvReaderUtilValidation.leer(archivoCsv.toPath());
+
+        TemplateValidator validator = new TemplateValidator();
+        TemplateValidator.ValidationResult resultado = validator.validar(
+                archivoPlantillaSeleccionada.toPath(),
+                csvData.headers(),
+                csvData.rows()
+        );
+
+        if (!resultado.isValido()) {
+            mostrarAlertaError("Errores de validación", resultado.generarResumen());
+            return;
+        }
+
+        // Aquí continúa el bucle que recorre csvData.rows() y genera los .docx
+        //procesarFilas(csvData.rows());
+    } catch (Exception e) {
+        mostrarAlertaError("Error al leer el CSV", e.getMessage());
+    }
             int totalGenerados = processor.procesarLotesCsv(archivoPlantillaSeleccionada, carpetaSalida, registros, "Escritura");
             registrarEnHistorial(carpetaSalida, null);
             metricsService.registrarGeneracion(archivoPlantillaSeleccionada.getName(), totalGenerados, true);
@@ -298,4 +328,28 @@ public class TemplateManagerController {
         alert.setContentText(mensaje);
         alert.showAndWait();
     }
+    
+    private void mostrarAlertaError(String titulo, String mensaje) {
+    Alert alert = new Alert(AlertType.ERROR);
+    alert.setTitle(titulo);
+    alert.setHeaderText(titulo);
+
+    TextArea textArea = new TextArea(mensaje);
+    textArea.setEditable(false);
+    textArea.setWrapText(true);
+    textArea.setMaxWidth(Double.MAX_VALUE);
+    textArea.setMaxHeight(Double.MAX_VALUE);
+    GridPane.setVgrow(textArea, Priority.ALWAYS);
+    GridPane.setHgrow(textArea, Priority.ALWAYS);
+
+    GridPane expContent = new GridPane();
+    expContent.setMaxWidth(Double.MAX_VALUE);
+    expContent.add(new Label("Detalle:"), 0, 0);
+    expContent.add(textArea, 0, 1);
+
+    alert.getDialogPane().setExpandableContent(expContent);
+    alert.getDialogPane().setExpanded(true);
+    alert.showAndWait();
+}
+    
 }

@@ -32,7 +32,7 @@ import javafx.scene.control.Tab;
 
 public class MainApp extends Application {
 
-    @Override
+    @Override   
     public void start(Stage stage) {
         LicenciaService licenciaService = new LicenciaService();
         licenciaService.verificarEstadoPrueba();
